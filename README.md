@@ -17,7 +17,7 @@
 
 1. **Clone the repository and open the directory:**
    ```bash
-   git clone [https://github.com/h4ck105/TheSystemWatcher.git](https://github.com/h4ck105/TheSystemWatcher.git)
+   git clone https://github.com/h4ck105/TheSystemWatcher.git
    cd TheSystemWatcher
    ```
 
@@ -27,7 +27,7 @@
    ./TheSystemWatcher.sh
    ```
 
-3. **Run with `sudo` when needed:**
+3. **Run with `sudo` when needed!:**
    ```bash
    sudo ./TheSystemWatcher.sh
    ```
