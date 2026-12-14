@@ -15,17 +15,17 @@ mkdir -p "$LOG_DIR"
 show_banner() {
     clear
     echo -e "${WHITE}"
-    cat << "EOF"
+    cat << "BANNER_EOF"
 ████████╗██╗  ██╗███████╗██╗    ██╗ █████╗ ████████╗ ██████╗██╗  ██╗███████╗██████╗ 👁
 ╚══██╔══╝██║  ██║██╔════╝██║    ██║██╔══██╗╚══██╔══╝██╔════╝██║  ██║██╔════╝██╔══██╗
    ██║   ███████║█████╗  ██║ █╗ ██║███████║   ██║   ██║     ███████║█████╗  ██████╔╝
    ██║   ██╔══██║██╔══╝  ██║███╗██║██╔══██║   ██║   ██║     ██╔══██║██╔══╝  ██╔══██╗
    ██║   ██║  ██║███████╗╚███╔███╔╝██║  ██║   ██║   ╚██████╗██║  ██║███████╗██║  ██║
    ╚═╝   ╚═╝  ╚═╝╚══════╝ ╚══╝╚══╝ ╚═╝  ╚═╝   ╚═╝    ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
-   ╌╌╌   ╌╌╌╌╌╌╌ ╌╌╌╌╌╌   ╌╌╌ ╌╌╌ ╌╌╌╌╌╌╌   ╌╌╌   ╌╌╌╌╌╌  ╌╌╌╌╌╌╌ ╌╌╌╌╌╌ ╌╌╌╌╌╌ 
+   ╌╌╌   ╌╌╌╌╌╌╌ ╌╌╌╌╌╌   ╌╌╌ ╌╌╌ ╌╌╌╌╌╌╌   ╌╌╌   ╌╌╌╌╌╌  ╌╌╌╌╌╌╌ ╌╌╌╌╌╌ ╌╌╌╌╌╌
                       TheSystemWatcher
                      made by TheWatcher
-EOF
+BANNER_EOF
     echo -e "${RESET}"
 }
 
@@ -35,16 +35,51 @@ reset_screen() {
     sleep 1
 }
 
-require_cmd() {
-    local cmd="$1"
-    if ! command -v "$cmd" &>/dev/null; then
-        echo -e "${RED}[!] '$cmd' is not installed in Termux.${RESET}"
-        echo -e "${YELLOW}[*] Install it with: pkg install $cmd  (or via git/pip/proot if needed)${RESET}"
-        read -rp "Press Enter to continue..."
-        reset_screen
+map_pkg_name() {
+    case "$1" in
+        theHarvester) echo "theharvester" ;;
+        msfconsole)   echo "metasploit-framework" ;;
+        ss)           echo "iproute2" ;;
+        netstat)      echo "net-tools" ;;
+        *)            echo "$1" ;;
+    esac
+}
+
+install_pkg() {
+    local pkg="$1"
+    if command -v pkg &>/dev/null; then
+        echo -e "${CYAN}[*] Auto-installing '$pkg' via Termux pkg...${RESET}"
+        pkg install -y "$pkg"
+    elif command -v apt-get &>/dev/null; then
+        echo -e "${CYAN}[*] Auto-installing '$pkg' via apt-get...${RESET}"
+        apt-get update -qq && apt-get install -y "$pkg"
+    else
+        echo -e "${RED}[!] No supported package manager (pkg or apt-get) found.${RESET}"
         return 1
     fi
-    return 0
+}
+
+require_cmd() {
+    local cmd="$1"
+    local pkg
+    pkg="$(map_pkg_name "$cmd")"
+
+    if command -v "$cmd" &>/dev/null; then
+        return 0
+    fi
+
+    echo -e "${YELLOW}[!] '$cmd' is not installed. Auto-downloading '$pkg'...${RESET}"
+    log_action "Auto-installing $pkg for $cmd"
+
+    if install_pkg "$pkg" && command -v "$cmd" &>/dev/null; then
+        echo -e "${GREEN}[+] '$cmd' installed successfully.${RESET}"
+        return 0
+    fi
+
+    echo -e "${RED}[!] Could not automatically install '$cmd'.${RESET}"
+    read -rp "Press Enter to continue..."
+    reset_screen
+    return 1
 }
 
 log_action() {
@@ -194,7 +229,10 @@ subdomain_enum() {
         echo -e "${CYAN}[*] Running amass enum...${RESET}"
         amass enum -passive -d "$domain"
     else
-        echo -e "${RED}[!] None of subfinder, assetfinder, or amass are installed.${RESET}"
+        if require_cmd "subfinder"; then
+            echo -e "${CYAN}[*] Running subfinder...${RESET}"
+            subfinder -d "$domain" -silent
+        fi
     fi
 
     echo ""
@@ -222,7 +260,9 @@ dir_bruteforce() {
     elif command -v ffuf &>/dev/null; then
         ffuf -u "${url%/}/FUZZ" -w "$wl"
     else
-        echo -e "${RED}[!] Neither gobuster nor ffuf is installed.${RESET}"
+        if require_cmd "gobuster"; then
+            gobuster dir -u "$url" -w "$wl"
+        fi
     fi
 
     echo ""
@@ -265,7 +305,7 @@ kali_lab_tools_menu() {
                 elif command -v httpx &>/dev/null; then
                     echo "$target" | httpx -tech-detect -status-code
                 else
-                    echo -e "${RED}[!] Install whatweb or httpx first.${RESET}"
+                    require_cmd "whatweb" && whatweb "$target"
                 fi
             }
             ;;
@@ -328,8 +368,14 @@ kali_lab_tools_menu() {
                 elif [[ -f "$HOME/sherlock/sherlock.py" ]]; then
                     python3 "$HOME/sherlock/sherlock.py" "$username"
                 else
-                    echo -e "${RED}[!] Sherlock is not installed.${RESET}"
-                    echo -e "${YELLOW}[*] Install via pip: pkg install python && pip install sherlock-project${RESET}"
+                    echo -e "${YELLOW}[!] Sherlock not found. Auto-installing sherlock-project...${RESET}"
+                    command -v python3 &>/dev/null || install_pkg "python"
+                    pip install --break-system-packages sherlock-project 2>/dev/null || pip install sherlock-project
+                    if command -v sherlock &>/dev/null; then
+                        sherlock "$username"
+                    else
+                        echo -e "${RED}[!] Could not auto-install sherlock-project.${RESET}"
+                    fi
                 fi
             fi
             ;;
@@ -357,7 +403,10 @@ web_vuln_scanner() {
         echo -e "${CYAN}[*] Running nuclei...${RESET}"
         nuclei -u "$target"
     else
-        echo -e "${RED}[!] Neither nikto nor nuclei is installed.${RESET}"
+        if require_cmd "nikto"; then
+            echo -e "${CYAN}[*] Running nikto...${RESET}"
+            nikto -h "$target"
+        fi
     fi
 
     echo ""
@@ -385,7 +434,7 @@ termux_local_watcher() {
             elif command -v netstat &>/dev/null; then
                 netstat -tuln
             else
-                echo -e "${RED}[!] Install iproute2 (for ss) or net-tools (for netstat).${RESET}"
+                require_cmd "ss" && ss -tulnp
             fi
             ;;
         3)
@@ -439,4 +488,3 @@ while true; do
             ;;
     esac
 done
-
