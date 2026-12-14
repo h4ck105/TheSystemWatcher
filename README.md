@@ -1,6 +1,6 @@
-# FSOCIETY — TheSystemWatcher
+# TheWather — TheSystemWatcher
 
-![FSOCIETY TheSystemWatcher Banner](Screenshot_20261214_190613_Termux.jpg)
+![FSOCIETY TheSystemWatcher Banner](Screenshot_20261214_194317_Termux.jpg)
 
 **TheSystemWatcher** is a Bash command-line security and reconnaissance toolkit created by **h4ck105** for authorized lab testing, CTF practice, and local system monitoring with activity logging. It brings together network and port scanning, subdomain and directory enumeration, web/vulnerability checks, OSINT and credential/CMS/database auditing tools, and a local watcher into one terminal menu[span_1](start_span)[span_1](end_span).
 
