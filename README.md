@@ -1,4 +1,4 @@
-# TheWather — TheSystemWatcher
+# TheWatcher — TheSystemWatcher
 
 ![FSOCIETY TheSystemWatcher Banner](Screenshot_20261214_194317_Termux.jpg)
 
